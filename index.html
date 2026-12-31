@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EarthShift · 校园暴雨实验室</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f5f2;color:#173b38;margin:0 auto;padding:28px 4%;max-width:1250px;font:16px system-ui,sans-serif}
+header,section,article,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{border-bottom:1px solid #cfdbd5;padding-bottom:20px;font-size:21px;font-weight:750}
+small,footer,p{font-size:14px;color:#526961;font-weight:400}
+h1{font-size:clamp(26px,4vw,40px);margin:28px 0 6px;letter-spacing:-1px}p{margin:0 0 24px}
+section,main>div{background:white;border:1px solid #dce5df;padding:18px;border-radius:18px}
+label{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:14px;flex:1;min-width:180px}
+input{grid-column:span 2;width:100%;accent-color:#087963}button{background:#096854;color:white;border:none;border-radius:10px;font:inherit;padding:12px 21px;cursor:pointer}
+main{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+canvas{width:100%;display:block;border-radius:10px;margin:16px 0}
+strong{font-size:24px}article b{font-size:18px}output{font-weight:700;color:#087963}
+footer{justify-content:flex-start}i{display:inline-block;width:14px;height:12px;border-radius:3px;margin-right:5px}
+aside{background:#143f3c;color:#ecfff9;border-radius:14px;padding:18px;margin:18px 0;line-height:1.6}
+@media(max-width:730px){main{grid-template-columns:1fr}section{align-items:stretch}button{flex:auto}}
+</style>
+<header><span>◉ EarthShift</span><small>WORLDLINE　/　校园实验 01</small></header>
+<h1>同一场暴雨，两种校园</h1>
+<p>把部分硬地改成绿地，加快排水，操场旁的低洼地还会积多少水？</p>
+<section>
+<label>降雨强度<output></output><input type="range" min="0" max="150" step="5" value="80"></label>
+<label>硬地改绿比例<output></output><input type="range" min="0" max="80" step="5" value="35"></label>
+<label>新增排水能力<output></output><input type="range" min="0" max="60" step="5" value="20"></label>
+<button id="play">▶ 播放推演</button>
+</section>
+<main></main>
+<footer><b>地面积水</b><span><i style="background:#99daff"></i>1–5 cm</span><span><i style="background:#429de5"></i>5–10 cm</span><span><i style="background:#1753ac"></i>≥10 cm</span><span>每格 2 × 2 米</span></footer>
+<aside></aside>
+<label>降雨开始后<output></output><input type="range" min="0" max="120" value="60"></label>
+<p>拖动时间轴查看任意时刻。虚拟地形与简化水流模型仅供教学演示，不能用于防汛决策。</p>
+<script>
+const $=s=>document.querySelector(s)
+const inputs=[...document.querySelectorAll('input')], time=inputs[3]
+const cards=['现有校园','海绵校园'].map((name,k)=>{
+ const d=document.createElement('div')
+ d.innerHTML='<article><b>'+name+'</b><small>'+(k?'B　改造后':'A　基准')+'</small></article><canvas width="800" height="480"></canvas><article><span>积水面积 ≥ 5 cm<br><strong></strong></span><span>最大水深<br><strong></strong></span></article>'
+ $('main').append(d)
+ return d
+})
+const W=50,N=W*30,ids=Array.from({length:N},(_,i)=>i)
+const buildings=[[4,3,13,5,'教学楼'],[4,12,10,5,'图书馆'],[32,3,13,6,'体育馆']]
+const roof=[],grass=[],height=[],yard=[],edges=[]
+for(const i of ids){
+ const x=i%W,y=i/W|0
+ roof[i]=buildings.some(([a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h)
+ yard[i]=x>=29&&x<46&&y>=13&&y<27
+ grass[i]=x<2||x>=48||y<2||y>=28||(x<17&&y>=21)||(x>=20&&x<27&&y<10)
+ height[i]=1.4*((x-23)**2+(y-20)**2)+ (roof[i]?1000:0)
+ if(x)edges.push([i-1,i])
+ if(y)edges.push([i-W,i])
+}
+const paving=ids.filter(i=>!roof[i]&&!grass[i]&&!yard[i])
+paving.sort((a,b)=>Math.sin(Math.floor(a%W/4)*77+Math.floor(a/W/3)*31)-Math.sin(Math.floor(b%W/4)*77+Math.floor(b/W/3)*31))
+function simulate(k){
+ const green=grass.slice()
+ paving.slice(0,Math.round(paving.length*inputs[1].value*k/100)).forEach(i=>green[i]=true)
+ const rain=+inputs[0].value/60, drain=(10+k*inputs[2].value)/60
+ const water=new Float64Array(N),frames=[water.slice()]
+ for(let t=1;t<=120;t++){
+  for(const i of ids)water[i]=Math.max(0,water[i]+rain-(roof[i]?0:drain+(green[i]?55:3)/60))
+  for(let pass=0;pass<3;pass++){
+   for(let n=0;n<edges.length;n++){
+    const [a,b]=edges[pass===1?edges.length-1-n:n]
+    const flow=Math.max(-water[b]*.35,Math.min(water[a]*.35,(height[a]+water[a]-height[b]-water[b])*.2))
+    water[a]-=flow;water[b]+=flow
+   }
+  }
+  frames.push(water.slice())
+ }
+ return {green,frames}
+}
+let runs,timer
+function draw(k){
+ const {green,frames}=runs[k], water=frames[time.value],card=cards[k],c=card.querySelector('canvas').getContext('2d')
+ let area=0,max=0
+ for(const i of ids){
+  const x=i%W*16,y=(i/W|0)*16,v=water[i]
+  c.fillStyle=yard[i]?'#dea585':green[i]?'#9acf99':'#e2dfd3'
+  c.fillRect(x,y,16,16)
+  if(green[i]&&i%7===0){c.fillStyle='#549a70';c.beginPath();c.arc(x+8,y+8,7,0,7);c.fill()}
+  if(roof[i])continue
+  max=Math.max(max,v)
+  if(v>=50)area+=4
+  if(v>=10){
+   c.fillStyle=v>=100?'#1753ac':v>=50?'#429de5':'#99daff'
+   c.fillRect(x,y,16,16)
+  }
+ }
+ c.strokeStyle='#ffffffaa';c.lineWidth=3
+ for(let r=0;r<3;r++){c.beginPath();c.roundRect(479+r*9,221+r*9,242-r*18,198-r*18,94);c.stroke()}
+ c.textAlign='center';c.font='bold 22px system-ui'
+ for(const [x,y,w,h,name] of buildings){
+  c.fillStyle='#526561';c.fillRect(x*16,y*16+6,w*16,h*16)
+  c.fillStyle='#faf9ef';c.fillRect(x*16,y*16,w*16,h*16)
+  c.fillStyle='#28403e';c.fillText(name,(x+w/2)*16,(y+h/2)*16+8)
+ }
+ c.fillStyle='#163b39dd';c.fillRect(560,300,80,38);c.fillStyle='white';c.fillText('操场',600,327)
+ const stats=card.querySelectorAll('strong')
+ stats[0].textContent=area+' m²';stats[1].textContent=(max/10).toFixed(1)+' cm'
+ return area
+}
+function render(){
+ document.querySelectorAll('output').forEach((o,i)=>o.textContent=inputs[i].value+[' mm/h','%',' mm/h',' 分钟'][i])
+ const a=draw(0),b=draw(1)
+ $('aside').textContent='第 '+time.value+' 分钟　'+(a===b?'两种方案的积水面积相同。':'改造后，水深达到 5 cm 的区域'+(a>b?'减少':'增加')+Math.abs(a-b)+' m²'+(a?'（约 '+Math.round(Math.abs(a-b)*100/a)+'%）':'')+'。')
+}
+function stop(){clearInterval(timer);timer=null;$('#play').textContent='▶ 播放推演'}
+function update(){stop();runs=[simulate(0),simulate(1)];render()}
+inputs.forEach((el,i)=>el.oninput=i===3?()=>{stop();render()}:update)
+$('#play').onclick=()=>{
+ if(timer)return stop()
+ if(+time.value===120)time.value=0
+ $('#play').textContent='Ⅱ 暂停推演'
+ timer=setInterval(()=>{time.stepUp();render();if(+time.value===120)stop()},100)
+}
+update()
+</script></html>
