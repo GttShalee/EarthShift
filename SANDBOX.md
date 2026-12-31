@@ -1,6 +1,6 @@
 # EarthShift · 校园暴雨实验室
 
-下载并解压仓库，用新版 Chrome 双击打开 index.html 即可离线使用。无需安装依赖。
+下载并解压仓库，用新版 Chrome 双击打开 campus.html 即可离线使用。无需安装依赖。
 
 ## 一分钟演示
 

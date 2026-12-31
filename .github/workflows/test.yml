@@ -13,3 +13,13 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m research.run
       - run: python -m unittest discover -v
+  world:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test world/engine.test.cjs
+      - run: node world/study.cjs > /tmp/pulse.csv
+      - run: test "$(wc -l < /tmp/pulse.csv)" = 101
