@@ -1,0 +1,51 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EarthShift · 模型验证</title>
+<style>
+body{background:#0c1922;color:#e3f2f8;font:16px/1.6 system-ui;margin:3vw auto;padding:0 5%;max-width:1120px}
+header,section,footer{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
+a,b,output{color:#6ce2bc}a{text-decoration:none}header{border-bottom:1px solid #304451;padding-bottom:20px}
+h1{font-size:clamp(24px,4vw,40px);margin-bottom:0}p,small{color:#afc3cf}
+article,section{background:#142935;padding:18px;border:1px solid #284451;border-radius:14px}
+select,input{accent-color:#6ce2bc}select{background:#233d48;padding:9px;color:white;border-radius:6px}
+input{flex:1;min-width:120px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr));gap:14px;margin:16px 0}
+canvas{display:block;width:100%;margin:15px 0;image-rendering:pixelated}
+strong{display:block;font-size:23px}em{display:inline-block;width:96px;height:9px;background:linear-gradient(90deg,#192f43,#46ebff)}
+</style>
+<header><b>◉ EarthShift　/　模型验证</b><a href="index.html">返回互动沙盘 ↗</a></header>
+<h1>从干燥地面开始，连续预测 60 分钟</h1>
+<p>测试暴雨 103　·　峰值 110 mm/h　·　训练时未见改造方案　·　合成数据</p>
+<section><select aria-label="校园方案"><option>原始校园</option><option>增加绿带和排水</option></select>
+<input aria-label="分钟" type="range" min="0" max="60" value="60"><output></output></section>
+<main></main>
+<footer><small>水深　0 <em></em> 150+ mm　灰色为建筑</small><small>绝对误差　0 <em style="background:linear-gradient(90deg,#192f43,#ff7845)"></em> 2+ mm</small></footer>
+<p>左起两图使用相同水深色标。第三张图单独放大误差，便于定位偏差。地图采用研究网格，与互动沙盘的地形不同。回放水深保留两位小数。</p>
+<a href="results/metrics.csv" download>下载六场测试暴雨的完整结果 ↓</a>
+<script src="results/replay.js"></script>
+<script>
+const q=s=>document.querySelector(s)
+const panels=['参考仿真','学习模型','绝对误差'].map(title=>{
+ const el=document.createElement('article')
+ el.innerHTML=title+'<canvas width="36" height="24"></canvas><strong></strong>'
+ q('main').append(el)
+ return el
+})
+function render(){
+ const t=+q('input').value,c=replay.cases[q('select').selectedIndex]
+ q('output').textContent=t+' min　'+(replay.rain[t-1]||0)+' mm/h'
+ panels.forEach((el,k)=>{
+  const ctx=el.querySelector('canvas').getContext('2d')
+  let area=0,sum=0,n=0
+  replay.mask.forEach((row,y)=>row.forEach((valid,x)=>{
+   const a=c.reference[t][y][x],b=c.learned[t][y][x],v=[a,b,Math.abs(a-b)][k]
+   const f=Math.min(1,v/(k===2?2:150))
+   ctx.fillStyle=!valid?'#84939e':k===2?'rgb('+(25+230*f)+','+(47+73*f)+',68)':'rgb('+(25+45*f)+','+(47+188*f)+','+(67+188*f)+')'
+   ctx.fillRect(x,y,1,1)
+   if(valid){n++;sum+=v;if(v>=50)area+=4}
+  }))
+  el.querySelector('strong').textContent=k===2?'平均 '+(sum/n).toFixed(3)+' mm':'≥ 5 cm　'+area+' m²'
+ })
+}
+document.oninput=render
+render()
+</script></html>
